@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desktop GPU Cooling Station — Aidan Tijerina</title>
+    <meta name="description" content="Senior design: a standalone enclosure that cools an NVIDIA A100 SXM4 outside its server, with a 240 W thermal test vehicle and a Raspberry Pi controller.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #4a90d9;
+            --accent-dim: rgba(74, 144, 217, 0.15);
+            --bg: #0a0e1a;
+            --bg-card: #0f1626;
+            --bg-card2: #141d33;
+            --border: rgba(148,163,184,0.12);
+            --text: #e6e9f2;
+            --muted: #8b93a8;
+            --font-display: 'DM Serif Display', Georgia, serif;
+            --font-body: 'Outfit', sans-serif;
+            --font-mono: 'DM Mono', monospace;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: var(--font-body); background: var(--bg); color: var(--text); line-height: 1.7; }
+
+        nav {
+            position: sticky; top: 0; z-index: 10;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 1.1rem 2.5rem;
+            background: rgba(10,14,26,0.85); backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+        nav a { color: var(--muted); text-decoration: none; font-size: 0.9rem; transition: color .2s; }
+        nav a:hover { color: var(--accent); }
+        .nav-wordmark { font-family: var(--font-display); font-size: 1.2rem; color: var(--text) !important; }
+
+        .wrap { max-width: 920px; margin: 0 auto; padding: 0 2rem; }
+
+        header.hero { padding: 5rem 0 3rem; }
+        .eyebrow {
+            font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent);
+            letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1rem;
+        }
+        h1 { font-family: var(--font-display); font-size: clamp(2.4rem, 6vw, 3.8rem); line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 1rem; }
+        h1 em { color: var(--accent); font-style: italic; }
+        .lede { color: var(--muted); font-size: 1.15rem; max-width: 720px; }
+
+        .meta {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem;
+            margin-top: 2.5rem; padding: 1.5rem; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 12px;
+        }
+        .meta div span { display: block; font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; }
+        .meta div p { font-size: 0.95rem; }
+
+        .hero-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); margin: 3rem 0 0; display: block; aspect-ratio: 16/10; object-fit: cover; object-position: center 40%; }
+        .caption { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin-top: .6rem; }
+
+        section { padding: 3.5rem 0 0; }
+        .label { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); letter-spacing: .15em; text-transform: uppercase; margin-bottom: .5rem; display: flex; align-items: center; gap: .75rem; }
+        .label::after { content: ''; width: 60px; height: 1px; background: var(--accent); opacity: .5; }
+        h2 { font-family: var(--font-display); font-size: clamp(1.7rem, 3.5vw, 2.3rem); letter-spacing: -0.01em; margin-bottom: 1.25rem; }
+        h3 { font-size: 1.05rem; font-weight: 600; margin: 1.75rem 0 .5rem; }
+        p { color: var(--muted); margin-bottom: 1rem; }
+        p strong, li strong { color: var(--text); font-weight: 600; }
+
+        ul.ticks { list-style: none; display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1rem; }
+        ul.ticks li { color: var(--muted); padding-left: 1.4rem; position: relative; }
+        ul.ticks li::before { content: '▹'; position: absolute; left: 0; color: var(--accent); }
+
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+        .stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+        .stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; color: var(--accent); font-weight: 400; line-height: 1.2; }
+        .stat span { font-size: .85rem; color: var(--muted); }
+
+        .flow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1.5rem 0; }
+        .flow div { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .9rem; font-size: .85rem; }
+        .flow div.hot { border-color: var(--accent); background: var(--accent-dim); }
+        .flow i { color: var(--accent); font-style: normal; }
+
+        pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; overflow-x: auto; font-family: var(--font-mono); font-size: .78rem; color: var(--text); margin: 1rem 0 1.5rem; }
+
+        .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+        .gallery figure { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .gallery img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
+        .gallery figcaption { padding: .8rem 1rem; font-size: .85rem; color: var(--muted); }
+
+        .lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
+        .lesson { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+        .lesson h4 { font-size: .95rem; margin-bottom: .4rem; }
+        .lesson p { font-size: .9rem; margin: 0; }
+
+        .tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+        .tag { font-family: var(--font-mono); font-size: .72rem; padding: .25rem .65rem; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
+
+        .back { display: inline-flex; gap: .4rem; margin: 4rem 0 5rem; padding: .55rem 1.1rem; color: var(--accent); text-decoration: none; border: 1px solid rgba(74,144,217,.3); border-radius: 6px; background: rgba(74,144,217,.1); font-size: .9rem; }
+        .back:hover { background: rgba(74,144,217,.2); }
+
+        @media (min-width: 700px) { .gallery { grid-template-columns: 1fr 1fr 1fr; } }
+        @media (max-width: 640px) { nav { padding: 1rem 1.25rem; } .wrap { padding: 0 1.25rem; } }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="nav-wordmark">Aidan Tijerina</a>
+        <a href="index.html#projects">← All projects</a>
+    </nav>
+
+    <main class="wrap">
+        <header class="hero">
+            <div class="eyebrow">Senior Design · UTSA EE/CpE 4812/4813 · 2025–2026</div>
+            <h1>Desktop GPU<br><em>Cooling Station</em></h1>
+            <p class="lede">A standalone enclosure that lets a data-center NVIDIA A100 SXM4 run outside its server. It pairs a refrigerant-cooled cold plate with directed airflow, all monitored and controlled from a Raspberry Pi with a touchscreen GUI.</p>
+
+            <div class="meta">
+                <div><span>My role</span><p>Project Manager · Thermal &amp; Hardware Engineer</p></div>
+                <div><span>Sponsor</span><p>Prof. Mario Flores</p></div>
+                <div><span>Timeline</span><p>Aug 2025 – Dec 2026</p></div>
+            </div>
+
+            <img class="hero-img" src="gpu_symposium.jpg" alt="Aidan Tijerina presenting the Independent AI GPU Enclosure poster and working prototype at the UTSA Tech Symposium">
+            <div class="caption">Presenting the finished enclosure at the UTSA Tech Symposium, November 2026.</div>
+        </header>
+
+        <section>
+            <div class="label">Overview</div>
+            <h2>The problem</h2>
+            <p>The A100 SXM4 is built to live inside an HGX server, where the chassis supplies a 400 W heatsink and a wall of high-pressure fans. Outside that server it has <strong>no cooling of its own</strong>, and NVIDIA does not publish the module's mechanical dimensions. Our goal was a desktop-sized enclosure that could keep it at safe temperatures, show its status live, and be serviced like a normal PC.</p>
+            <p>Testing on a real A100 risks a very expensive part, so I designed a <strong>Thermal Test Vehicle (TTV)</strong>: a heated aluminum block that stands in for the GPU, mounts in the same place, and dissipates a known, adjustable load.</p>
+        </section>
+
+        <section>
+            <div class="label">What I did</div>
+            <h2>My contributions</h2>
+            <ul class="ticks">
+                <li><strong>Project management:</strong> built the schedule, ran weekly agendas, tracked the budget and parts list, and kept the sponsor updated.</li>
+                <li><strong>Thermal Test Vehicle:</strong> designed the heater block, power circuit and safety cutoffs, then built and validated it.</li>
+                <li><strong>Embedded controller:</strong> wrote the Python program that reads the block temperature and drives the heaters, and made it work with the team's GUI.</li>
+                <li><strong>Mechanical design:</strong> caught a hole-pattern mismatch in the fabricated mounting plate and redesigned it to the A100's geometry.</li>
+                <li><strong>Documentation:</strong> wrote the engineering-justified bill of materials, test cases and a handoff report for the next team.</li>
+            </ul>
+        </section>
+
+        <section>
+            <div class="label">Hardware</div>
+            <h2>The Thermal Test Vehicle</h2>
+            <p>The TTV turns a commanded wattage into heat inside an aluminum block. The heat leaves through the block's flat top face into the cold plate, exactly where the A100's die would sit.</p>
+            <div class="stats">
+                <div class="stat"><b>240 W</b><span>two cartridge heaters at 120 VAC (480 W with all four)</span></div>
+                <div class="stat"><b>55×55×35</b><span>mm 6061 aluminum block</span></div>
+                <div class="stat"><b>3 layers</b><span>of over-temperature protection</span></div>
+                <div class="stat"><b>0.25 s</b><span>thermocouple sample interval</span></div>
+            </div>
+            <div class="flow">
+                <div>Fused IEC inlet</div><i>→</i>
+                <div>Solid-state relay (Pi-controlled)</div><i>→</i>
+                <div>120 °C snap-disc cutoff</div><i>→</i>
+                <div class="hot">Heater block</div><i>→</i>
+                <div>Cold plate</div>
+            </div>
+            <p>A K-type thermocouple sits in a well 4 mm below the contact face and feeds a MAX31855 converter over SPI. A KSD301 snap-disc thermostat bolted to the block opens the heater circuit at 120 °C on its own, so the hardware stays safe even if the Pi freezes.</p>
+
+            <h3>Mounting plate redesign</h3>
+            <p>The first fabricated top plate used a 32 × 67 mm hole pattern that did not match the A100's cold-plate mounts. I rebuilt it in CAD around the measured A100 pattern: 8 tapped M3 holes, 4 counterbored standoffs and a 60 × 60 mm window for the contact face. The hole positions match the team's A100 plate model to 0.001 mm, and I confirmed the fit with a 1:1 printed template before sending it to fabrication.</p>
+        </section>
+
+        <section>
+            <div class="label">Software</div>
+            <h2>Raspberry Pi controller</h2>
+            <p>The controller is a Python program that the touchscreen GUI launches as a background process. It reads the block temperature and sets heater power, and it reports its status once a second in a fixed text format the GUI parses.</p>
+            <ul class="ticks">
+                <li><strong>Time-proportioned power:</strong> the relay can only switch fully on or off, so in every 2-second window it stays on for the fraction of time that produces the requested wattage.</li>
+                <li><strong>Layered safety:</strong> power scales down linearly above 90 °C, the heaters latch off at 110 °C until a manual reset, and the hardware cutoff takes over at 120 °C.</li>
+                <li><strong>Fault tolerance:</strong> any sensor fault pauses the heaters immediately, but only a sensor that stays bad for about 2 seconds trips the system, so a noisy wire doesn't stop a test.</li>
+                <li><strong>Two modes:</strong> SIMULATE predicts block temperatures from a thermal-resistance model without heating, and MEASURE heats the block and estimates the cold plate's thermal resistance from real data.</li>
+                <li><strong>Logging:</strong> every run writes a timestamped CSV for later analysis.</li>
+            </ul>
+<pre>RUN  set= 120 W  applied=  120 W  TC1=  41.8 C  TC2=  41.8 C  face~  41.4 C  [OK]
+SAFETY_STATUS=OK</pre>
+            <div class="caption" style="margin-top:-1rem;margin-bottom:1rem">Example of the once-per-second status output the GUI reads.</div>
+        </section>
+
+        <section>
+            <div class="label">Build</div>
+            <h2>From parts to prototype</h2>
+            <div class="gallery">
+                <figure><img src="gpu_reference_heatsink.jpg" alt="NVIDIA HGX A100 heatsink with copper base and heat pipes" loading="lazy"><figcaption>A stock HGX A100 heatsink, which we used as the reference for mounting geometry and the contact footprint.</figcaption></figure>
+                <figure><img src="gpu_ttv.jpg" alt="Aluminum TTV block mounted in the redesigned top plate, with the solid-state relay and Raspberry Pi behind it" loading="lazy"><figcaption>The TTV seated in the redesigned top plate, with the SSR, Pi and fused inlet behind it.</figcaption></figure>
+                <figure><img src="gpu_enclosure.jpg" alt="Finished white enclosure with a touchscreen display and hexagonal vent panel" loading="lazy"><figcaption>The finished enclosure, with its touchscreen GUI and vented lower bay.</figcaption></figure>
+            </div>
+        </section>
+
+        <section>
+            <div class="label">Lessons</div>
+            <h2>What broke, and what I learned</h2>
+            <div class="lessons">
+                <div class="lesson"><h4>Read the chip, not the listing</h4><p>Our sensor read half the real temperature. The board was sold as a "MAX6675/MAX31855" combo; the chip was a MAX31855, and the data format differs.</p></div>
+                <div class="lesson"><h4>Reading too fast freezes the sensor</h4><p>Each read aborts the MAX31855's conversion in progress. Slowing reads to every 0.25 s fixed a temperature that looked stuck.</p></div>
+                <div class="lesson"><h4>Isolate faults with a standalone test</h4><p>A small diagnostic script showed a thermocouple whose wires touched before the tip, so it measured room temperature. Swapping it fixed the reading in minutes.</p></div>
+                <div class="lesson"><h4>Integrate to the interface you have</h4><p>The GUI treated certain fault text as permanent. I changed only the controller's output so it fit the GUI, rather than rewriting a teammate's code late in the project.</p></div>
+                <div class="lesson"><h4>Sealed systems reward clean work</h4><p>The refrigeration loop needed rework during integration. I helped trace the symptoms to a flow restriction and wrote up a repair procedure, which showed me how much clean brazing and a deep vacuum matter in a sealed loop.</p></div>
+            </div>
+        </section>
+
+        <section>
+            <div class="label">Stack</div>
+            <h2>Tools &amp; skills</h2>
+            <div class="tags">
+                <span class="tag">Python</span><span class="tag">Raspberry Pi</span><span class="tag">SPI</span><span class="tag">GPIO</span><span class="tag">MAX31855</span><span class="tag">Solid-State Relays</span><span class="tag">120 VAC Wiring</span><span class="tag">Thermal Modeling</span><span class="tag">Onshape CAD</span><span class="tag">R134a Refrigeration</span><span class="tag">Technical Writing</span><span class="tag">Project Management</span>
+            </div>
+        </section>
+
+        <a class="back" href="index.html#projects">← Back to projects</a>
+    </main>
+</body>
+</html>
